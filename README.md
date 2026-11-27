@@ -35,9 +35,9 @@ English and Norwegian (bokmål). [Norsk nedenfor](#norsk).
 
 Add the card from the card picker (**Scene Selector**) and use the visual editor:
 
-- **Layout:** button row or dropdown menu, and whether to show icon and name or the icon only. The dropdown menu can have a title.
+- **Layout:** button row or dropdown menu, and whether to show icon and name or the icon only. The dropdown menu gets the title "Select scene" ("Velg stemning" in Norwegian), which you can change.
 - **Scenes:** add scenes, drag them into order (or use the arrows), and open a scene to change its name, icon and colour when active.
-- **Adaptive lighting:** turn it on and pick the Adaptive Lighting switches the extra choice should control.
+- **Adaptive lighting:** turn it on to add the Adaptive choice. It resumes Adaptive Lighting on all Adaptive Lighting switches, or only on the switches you pick.
 
 Or in YAML:
 
@@ -54,21 +54,18 @@ scenes:
   - entity: scene.night
   - entity: scene.all_off
 adaptive:
-  enabled: true
-  switches:
-    - switch.adaptive_lighting_living_room
-    - switch.adaptive_lighting_kitchen
+  enabled: true        # resumes all Adaptive Lighting switches
 ```
 
 | Option | Default | Description |
 |---|---|---|
 | `mode` | `buttons` | `buttons` or `dropdown`. |
 | `show_names` | `true` | Show the scene name next to the icon. `false` shows icons only. |
-| `title` | – | Title to the left of the dropdown menu. Only used with `mode: dropdown`. |
+| `title` | `Select scene` | Title to the left of the dropdown menu. Only used with `mode: dropdown`. Without it, the title is "Select scene" in English and "Velg stemning" in Norwegian. |
 | `scenes` | – | List of scenes. Each has `entity` and optional `name`, `icon` and `color`. |
 | `scenes[].color` | theme primary colour | Colour when active: `red`, `orange`, `amber`, `yellow`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `grey` or a hex code. |
 | `adaptive.enabled` | `false` | Add the Adaptive Lighting choice as the last option. |
-| `adaptive.switches` | – | The main Adaptive Lighting switches (not the sleep mode or adapt switches). |
+| `adaptive.switches` | all | The main Adaptive Lighting switches to resume (not the sleep mode or adapt switches). Leave it out to resume Adaptive Lighting on every Adaptive Lighting switch in Home Assistant. |
 | `adaptive.name` | `Adaptive` | Name of the choice. |
 | `adaptive.icon` | `mdi:creation` | Icon of the choice. |
 
@@ -104,7 +101,7 @@ Et kompakt kort for å velge lysscene i Home Assistant. Vis scenene som en knapp
 
 **Installer:** I HACS, åpne **⋮ → Egendefinerte repositorier**, legg til `https://github.com/sonkarlsen/Scene-Selector` med typen **Dashboard**, og installer **Scene Selector**. Last inn nettleseren på nytt.
 
-**Sett opp:** Legg til kortet fra kortvelgeren (**Scene Selector**). I editoren velger du visning, legger til scener, drar dem i rekkefølge og åpner en scene for å endre navn, ikon og farge når aktiv. Slå på **Adaptiv belysning** og velg bryterne hvis du bruker Adaptive Lighting.
+**Sett opp:** Legg til kortet fra kortvelgeren (**Scene Selector**). Nedtrekksmenyen får tittelen «Velg stemning», som du kan endre. Adaptiv gjenopptar Adaptive Lighting på alle Adaptive Lighting-bryterne, eller bare på dem du velger. I editoren velger du visning, legger til scener, drar dem i rekkefølge og åpner en scene for å endre navn, ikon og farge når aktiv. Slå på **Adaptiv belysning** og velg bryterne hvis du bruker Adaptive Lighting.
 
 **Fra nordic-scene-selector:** Endre `type` til `custom:scene-selector-card`. Kortet leser de gamle innstillingene og viser en nedtrekksmeny med den gamle tittelen. Åpne editoren én gang for å lagre i det nye formatet.
 

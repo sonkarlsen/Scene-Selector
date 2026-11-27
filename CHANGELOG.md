@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- The dropdown menu always has a title: "Select scene" in English and "Velg stemning" in Norwegian. It's filled in in the editor and can be changed.
+- The Adaptive choice resumes Adaptive Lighting on all Adaptive Lighting switches by default. You can still pick specific switches.
+- Dropdown menu: placed correctly inside containers that change the position of fixed elements (such as Home Assistant's sections), works in browsers without the popover API, fits the screen, and closes when the page scrolls - also inside Home Assistant's own scroll areas. It no longer closes when a mobile browser's address bar slides in or out.
+
 ## 1.0.0
 
 - First version: pick a lighting scene from a button row (icon and name, or icons only) or a dropdown menu.

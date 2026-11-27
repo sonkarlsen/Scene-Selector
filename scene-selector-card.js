@@ -4,16 +4,20 @@
  * Optional extra choice that hands the lights back to Adaptive Lighting.
  * MIT licence.
  */
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const ADAPTIVE = "__adaptive__";
 
 const TEXT = {
   en: {
     scenes: "Scenes", adaptive: "Adaptive", failed: "Could not activate", unavailable: "Unavailable",
+    defaultTitle: "Select scene", titleHelp: "Shown to the left of the menu. Clear it to use the default.",
+    allSwitches: (n) => `Resumes Adaptive Lighting on all Adaptive Lighting switches (${n}).`,
+    allSwitchesNone: "Resumes Adaptive Lighting on all Adaptive Lighting switches.",
+    chooseSwitches: "Choose specific switches", useAll: "Use all switches",
     placeholder: "Add scenes in the card editor.", choose: "Choose scene",
     view: "Layout", buttons: "Button row", dropdown: "Dropdown menu", btnShows: "Buttons show",
     menuShows: "Closed menu shows", iconName: "Icon and name", iconOnly: "Icon only",
-    title: "Title (optional)", titlePh: "For example: Mood", addScene: "Add scene",
+    title: "Title", addScene: "Add scene",
     searchScene: "Search for a scene", searchSwitch: "Search for a switch", noMatch: "No matches",
     name: "Name", icon: "Icon", color: "Colour when active", remove: "Remove scene",
     moveUp: "Move up", moveDown: "Move down", drag: "Drag to reorder", expand: "Edit scene",
@@ -25,10 +29,14 @@ const TEXT = {
   },
   nb: {
     scenes: "Scener", adaptive: "Adaptiv", failed: "Kunne ikke aktivere", unavailable: "Utilgjengelig",
+    defaultTitle: "Velg stemning", titleHelp: "Vises til venstre for menyen. Tøm feltet for å bruke standardtittelen.",
+    allSwitches: (n) => `Gjenopptar Adaptive Lighting på alle Adaptive Lighting-bryterne (${n}).`,
+    allSwitchesNone: "Gjenopptar Adaptive Lighting på alle Adaptive Lighting-bryterne.",
+    chooseSwitches: "Velg bestemte brytere", useAll: "Bruk alle brytere",
     placeholder: "Legg til scener i kortets editor.", choose: "Velg scene",
     view: "Visning", buttons: "Knapperad", dropdown: "Nedtrekksmeny", btnShows: "Knappene viser",
     menuShows: "Lukket meny viser", iconName: "Ikon og navn", iconOnly: "Bare ikon",
-    title: "Tittel (valgfritt)", titlePh: "For eksempel: Stemning", addScene: "Legg til scene",
+    title: "Tittel", addScene: "Legg til scene",
     searchScene: "Søk etter scene", searchSwitch: "Søk etter bryter", noMatch: "Ingen treff",
     name: "Navn", icon: "Ikon", color: "Farge når aktiv", remove: "Fjern scene",
     moveUp: "Flytt opp", moveDown: "Flytt ned", drag: "Dra for å flytte", expand: "Rediger scene",
@@ -82,7 +90,9 @@ function normalize(raw) {
   const mode = raw.mode === "dropdown" || raw.mode === "buttons" ? raw.mode : legacy ? "dropdown" : "buttons";
   const show_names = typeof raw.show_names === "boolean" ? raw.show_names
     : raw.selected_display ? raw.selected_display !== "icon" : true;
-  const title = typeof raw.title === "string" ? raw.title : legacy && typeof raw.name === "string" ? raw.name : "";
+  /* An empty title means "use the default" (Select scene / Velg stemning). */
+  const title = typeof raw.title === "string" && raw.title.trim() ? raw.title
+    : legacy && typeof raw.name === "string" ? raw.name : "";
   const seen = new Set();
   const scenes = [];
   for (const s of Array.isArray(raw.scenes) ? raw.scenes : []) {
@@ -174,6 +184,12 @@ class SceneSelectorCard extends HTMLElement {
     this._onDocDown = (e) => { if (!e.composedPath().includes(this)) this._setOpen(false); };
     this._onScroll = (e) => {
       if (Date.now() - this._openedAt < 200 || e.composedPath().includes(this._menu())) return;
+      /* Mobile browsers resize the window when the address bar slides in or
+         out; only a change in width really moves the card. */
+      if (e.type === "resize" && window.innerWidth === this._openedWidth) {
+        this._placeMenu();
+        return;
+      }
       this._setOpen(false);
     };
     this.shadowRoot.addEventListener("click", (e) => this._onClick(e));
@@ -218,11 +234,22 @@ class SceneSelectorCard extends HTMLElement {
 
   get _t() { return TEXT[pickLang(this._hass)]; }
 
+  /* The switches the Adaptive choice resumes: the ones picked in the editor,
+     or - by default - every Adaptive Lighting main switch in Home Assistant. */
+  _adaptiveSwitches() {
+    const a = this._config.adaptive;
+    if (a.switches.length) return a.switches;
+    const hs = this._hass?.states || {};
+    return Object.keys(hs).filter((id) => isAdaptiveMain(id, hs[id])).sort();
+  }
+
   _adaptiveState() {
     const a = this._config.adaptive;
-    if (!a.enabled || !a.switches.length) return null;
-    const states = a.switches.map((id) => this._hass?.states[id]);
-    const ready = states.every((st, i) => st && (st.state === "on" || st.state === "off") && isAdaptiveMain(a.switches[i], st))
+    if (!a.enabled) return null;
+    const switches = this._adaptiveSwitches();
+    if (!switches.length) return null;
+    const states = switches.map((id) => this._hass?.states[id]);
+    const ready = states.every((st, i) => st && (st.state === "on" || st.state === "off") && isAdaptiveMain(switches[i], st))
       && !!this._hass?.services?.adaptive_lighting?.set_manual_control;
     const allOn = states.every((st) => st?.state === "on");
     const noManual = states.every((st) => !Array.isArray(st?.attributes?.manual_control) || st.attributes.manual_control.length === 0);
@@ -271,19 +298,20 @@ class SceneSelectorCard extends HTMLElement {
     this._sig = sig;
     const t = this._t;
     let body;
-    if (!c.scenes.length && !(c.adaptive.enabled && c.adaptive.switches.length)) {
+    if (!opts.length) {
       body = `<div class="empty">${esc(t.placeholder)}</div>`;
     } else if (c.mode === "dropdown") {
       const cur = opts.find((o) => o.key === active);
       const label = cur ? cur.name : t.choose;
-      body = `<div class="dd${c.title ? "" : " notitle"}">
-        ${c.title ? `<span class="ttl">${esc(c.title)}</span>` : ""}
-        <button class="trg" type="button" aria-haspopup="listbox" aria-expanded="${this._open}" aria-label="${esc((c.title ? c.title + ": " : "") + label)}" style="--ss-c:${cur ? cur.color : "var(--primary-color)"}">
+      const title = c.title || t.defaultTitle;
+      body = `<div class="dd">
+        <span class="ttl">${esc(title)}</span>
+        <button class="trg" type="button" aria-haspopup="listbox" aria-expanded="${this._open}" aria-label="${esc(title + ": " + label)}" style="--ss-c:${cur ? cur.color : "var(--primary-color)"}">
           ${cur ? `<ha-icon icon="${esc(cur.icon)}"></ha-icon>` : ""}
           ${c.show_names || !cur ? `<span class="nm">${esc(label)}</span>` : ""}
           ${CHEVRON}
         </button></div>
-        ${this._open ? `<div class="menu" role="listbox" popover="manual" aria-label="${esc(c.title || t.scenes)}">${opts.map((o) => `
+        ${this._open ? `<div class="menu" role="listbox" popover="manual" aria-label="${esc(title)}">${opts.map((o) => `
           <button class="mo" type="button" role="option" tabindex="-1" data-key="${esc(o.key)}" aria-selected="${o.key === active}" ${o.available ? "" : `disabled title="${esc(t.unavailable)}"`} style="--ss-c:${o.color}">
             <ha-icon icon="${esc(o.icon)}"></ha-icon><span class="nm">${esc(o.name)}</span>${o.key === active ? CHECK : ""}
           </button>`).join("")}</div>` : ""}`;
@@ -308,32 +336,59 @@ class SceneSelectorCard extends HTMLElement {
     const menu = this._menu();
     const trg = this.shadowRoot.querySelector(".trg");
     if (!menu || !trg) return;
-    try { menu.showPopover?.(); } catch (_) { /* already open */ }
+    /* The popover API puts the menu in the browser's top layer, above every
+       card, dialog and overflow clip. Browsers without it (older iOS) keep it
+       position: fixed inside the card instead. */
+    if (typeof menu.showPopover === "function") {
+      try { menu.showPopover(); } catch (_) { /* already open */ }
+    } else {
+      menu.removeAttribute("popover");
+    }
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
     const r = trg.getBoundingClientRect();
     const card = this.shadowRoot.querySelector("ha-card").getBoundingClientRect();
-    const w = Math.max(220, Math.min(r.width, 320));
+    const w = Math.min(Math.max(220, Math.min(r.width, 320)), vw - 16);
     menu.style.width = `${w}px`;
+    menu.style.maxHeight = "";
     const h = menu.offsetHeight;
-    const left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
-    const below = window.innerHeight - card.bottom - 8;
-    const up = below < h && card.top - 8 > below;
+    const left = Math.min(Math.max(8, r.right - w), vw - w - 8);
+    const below = vh - card.bottom - 12;
+    const above = card.top - 12;
+    const up = below < h && above > below;
+    if (h > (up ? above : below)) menu.style.maxHeight = `${Math.max(120, up ? above : below)}px`;
+    const top = up ? Math.max(8, card.top - menu.offsetHeight - 4) : card.bottom + 4;
     menu.classList.toggle("up", up);
     menu.style.left = `${left}px`;
-    menu.style.top = `${up ? Math.max(8, card.top - h - 4) : card.bottom + 4}px`;
+    menu.style.top = `${top}px`;
+    /* A transformed or contained ancestor (Home Assistant's grid sections use
+       container queries) becomes the containing block for position: fixed when
+       the top layer isn't used. Measure where the menu really landed and move
+       it by the difference, so it always sits right under the button. */
+    const got = menu.getBoundingClientRect();
+    const dx = left - got.left;
+    const dy = top - got.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      menu.style.left = `${left + dx}px`;
+      menu.style.top = `${top + dy}px`;
+    }
   }
 
   _setOpen(open, focusActive) {
     if (this._open === open) return;
     this._open = open;
+    /* Close when the page moves under the menu. Home Assistant scrolls inside
+       shadow roots, where `scroll` doesn't reach window, so wheel and touch
+       moves (which do cross shadow boundaries) close it too. */
+    const moves = [["scroll", true], ["wheel", true], ["touchmove", true], ["resize", false]];
     if (open) {
       this._openedAt = Date.now();
+      this._openedWidth = window.innerWidth;
       document.addEventListener("pointerdown", this._onDocDown, true);
-      window.addEventListener("scroll", this._onScroll, true);
-      window.addEventListener("resize", this._onScroll);
+      for (const [type, capture] of moves) window.addEventListener(type, this._onScroll, { capture, passive: true });
     } else {
       document.removeEventListener("pointerdown", this._onDocDown, true);
-      window.removeEventListener("scroll", this._onScroll, true);
-      window.removeEventListener("resize", this._onScroll);
+      for (const [type, capture] of moves) window.removeEventListener(type, this._onScroll, { capture });
     }
     const trgFocused = this.shadowRoot.activeElement?.classList?.contains("trg") || this.shadowRoot.activeElement?.classList?.contains("mo");
     this._render();
@@ -388,7 +443,7 @@ class SceneSelectorCard extends HTMLElement {
     this._render();
     try {
       if (opt.key === ADAPTIVE) {
-        for (const id of this._config.adaptive.switches) {
+        for (const id of this._adaptiveSwitches()) {
           if (this._hass.states[id]?.state === "off") await this._hass.callService("switch", "turn_on", { entity_id: id });
           await this._hass.callService("adaptive_lighting", "set_manual_control", { entity_id: id, manual_control: false });
         }
@@ -429,6 +484,11 @@ h3 .n{color:var(--secondary-text-color);font-weight:400}
 .mini.dd i{flex:0 0 44%;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;font-style:normal;font-size:9px;color:var(--secondary-text-color)}
 .field{display:flex;flex-direction:column;gap:5px;margin-top:12px}
 .field > span{font-size:12px;color:var(--secondary-text-color)}
+.help{font-size:12px;color:var(--secondary-text-color);line-height:1.4}
+.link{margin-top:10px;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--primary-color);font-size:14px;font-weight:500;cursor:pointer}
+.link:hover{background:color-mix(in srgb,var(--primary-color) 8%,transparent)}
+.allsw{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--primary-color) 8%,transparent);font-size:13px;line-height:1.4}
+.allsw ha-icon{--mdc-icon-size:20px;color:var(--primary-color);flex-shrink:0}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}
 .seg button{min-height:36px;border:0;border-radius:7px;background:transparent;font-size:13px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--card-background-color,#fff);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:500}
@@ -566,12 +626,22 @@ class SceneSelectorCardEditor extends HTMLElement {
       el("div", { cls: "field" }, [el("span", { text: c.mode === "dropdown" ? t.menuShows : t.btnShows }), seg]),
     ];
     if (c.mode === "dropdown") {
+      /* Filled in with the default title, so it's visible and can be edited.
+         Clearing it (or typing the default) goes back to the default, which
+         also follows the language. */
       kids.push(el("label", { cls: "field" }, [
         el("span", { text: t.title }),
         el("input", {
-          attrs: { type: "text", placeholder: t.titlePh, "data-focus": "title" }, props: { value: c.title || "" },
-          on: { input: (e) => this._update((x) => { x.title = e.target.value; }, false) },
+          attrs: { type: "text", placeholder: t.defaultTitle, "data-focus": "title" }, props: { value: c.title || t.defaultTitle },
+          on: {
+            input: (e) => this._update((x) => {
+              const v = e.target.value;
+              if (!v.trim() || v === t.defaultTitle) delete x.title; else x.title = v;
+            }, false),
+            blur: (e) => { if (!e.target.value.trim()) e.target.value = t.defaultTitle; },
+          },
         }),
+        el("small", { cls: "help", text: t.titleHelp }),
       ]));
     }
     return el("section", { cls: "sec" }, kids);
@@ -766,7 +836,20 @@ class SceneSelectorCardEditor extends HTMLElement {
       el("div", {}, [el("h3", { text: t.adaptiveTitle, attrs: { style: "margin:0" } }), el("p", { cls: "muted", text: t.adaptiveHelp })]),
       toggle,
     ])];
-    if (a.enabled) {
+    if (a.enabled && !a.switches.length) {
+      /* Default: every Adaptive Lighting switch, found when the card runs. */
+      const n = Object.keys(hs).filter((id) => isAdaptiveMain(id, hs[id])).length;
+      if (n || !this._hass) {
+        kids.push(el("div", { cls: "allsw" }, [icon("mdi:check-all"), el("span", { text: n ? t.allSwitches(n) : t.allSwitchesNone })]));
+      } else {
+        kids.push(el("p", { cls: "muted", text: t.noAL, attrs: { style: "margin-top:12px" } }));
+      }
+      if (this._picker?.kind === "switch") kids.push(this._pickerEl(t));
+      else if (n) kids.push(el("button", {
+        cls: "link", attrs: { type: "button", "data-focus": "add-switch" }, text: t.chooseSwitches,
+        on: { click: () => { this._picker = { kind: "switch", q: "", hi: 0 }; this._render(); } },
+      }));
+    } else if (a.enabled) {
       if (a.switches.length) {
         kids.push(el("div", { cls: "chips" }, a.switches.map((id, k) => el("span", { cls: "chip" }, [
           el("span", { text: hs[id]?.attributes?.friendly_name || id, attrs: { title: id } }),
@@ -782,6 +865,10 @@ class SceneSelectorCardEditor extends HTMLElement {
         on: { click: () => { this._picker = { kind: "switch", q: "", hi: 0 }; this._render(); } },
       }));
       else kids.push(el("p", { cls: "muted", text: t.noAL, attrs: { style: "margin-top:12px" } }));
+      kids.push(el("button", {
+        cls: "link", attrs: { type: "button", "data-focus": "use-all" }, text: t.useAll,
+        on: { click: () => { this._picker = null; this._update((x) => { x.adaptive.switches = []; }); } },
+      }));
     }
     return el("section", { cls: "sec" }, kids);
   }
