@@ -4,7 +4,7 @@
  * Optional extra choice that hands the lights back to Adaptive Lighting.
  * MIT licence.
  */
-const VERSION = "1.1.2";
+const VERSION = "1.2.0";
 const ADAPTIVE = "__adaptive__";
 
 const TEXT = {
@@ -14,14 +14,14 @@ const TEXT = {
     allSwitches: (n) => `Resumes Adaptive Lighting on all Adaptive Lighting switches (${n}).`,
     allSwitchesNone: "Resumes Adaptive Lighting on all Adaptive Lighting switches.",
     chooseSwitches: "Choose specific switches", useAll: "Use all switches",
-    placeholder: "Add scenes in the card editor.", choose: "Choose scene",
+    placeholder: "Add scenes or scripts in the card editor.", choose: "Choose scene",
     view: "Layout", buttons: "Button row", dropdown: "Dropdown menu", btnShows: "Buttons show",
     menuShows: "Closed menu shows", iconName: "Icon and name", iconOnly: "Icon only",
-    title: "Title", addScene: "Add scene",
-    searchScene: "Search for a scene", searchSwitch: "Search for a switch", noMatch: "No matches",
+    title: "Title", addScene: "Add scene or script",
+    searchScene: "Search for a scene or script", searchSwitch: "Search for a switch", noMatch: "No matches",
     name: "Name", icon: "Icon", color: "Colour when active", remove: "Remove scene",
     moveUp: "Move up", moveDown: "Move down", drag: "Drag to reorder", expand: "Edit scene",
-    empty: "No scenes yet.", adaptiveTitle: "Adaptive lighting",
+    empty: "No scenes or scripts yet.", adaptiveTitle: "Adaptive lighting",
     adaptiveHelp: "Adds a choice that hands the lights back to Adaptive Lighting.",
     addSwitch: "Add switch", noAL: "No Adaptive Lighting switches found.", removeSwitch: "Remove",
     colors: { primary: "Theme primary colour", red: "Red", orange: "Orange", amber: "Amber", yellow: "Yellow",
@@ -33,14 +33,14 @@ const TEXT = {
     allSwitches: (n) => `Gjenopptar Adaptive Lighting på alle Adaptive Lighting-bryterne (${n}).`,
     allSwitchesNone: "Gjenopptar Adaptive Lighting på alle Adaptive Lighting-bryterne.",
     chooseSwitches: "Velg bestemte brytere", useAll: "Bruk alle brytere",
-    placeholder: "Legg til scener i kortets editor.", choose: "Velg scene",
+    placeholder: "Legg til scener eller scripts i kortets editor.", choose: "Velg scene",
     view: "Visning", buttons: "Knapperad", dropdown: "Nedtrekksmeny", btnShows: "Knappene viser",
     menuShows: "Lukket meny viser", iconName: "Ikon og navn", iconOnly: "Bare ikon",
-    title: "Tittel", addScene: "Legg til scene",
-    searchScene: "Søk etter scene", searchSwitch: "Søk etter bryter", noMatch: "Ingen treff",
+    title: "Tittel", addScene: "Legg til scene eller script",
+    searchScene: "Søk etter scene eller script", searchSwitch: "Søk etter bryter", noMatch: "Ingen treff",
     name: "Navn", icon: "Ikon", color: "Farge når aktiv", remove: "Fjern scene",
     moveUp: "Flytt opp", moveDown: "Flytt ned", drag: "Dra for å flytte", expand: "Rediger scene",
-    empty: "Ingen scener ennå.", adaptiveTitle: "Adaptiv belysning",
+    empty: "Ingen scener eller scripts ennå.", adaptiveTitle: "Adaptiv belysning",
     adaptiveHelp: "Legger til et valg som gir lysene tilbake til Adaptive Lighting.",
     addSwitch: "Legg til bryter", noAL: "Fant ingen Adaptive Lighting-brytere.", removeSwitch: "Fjern",
     colors: { primary: "Temaets hovedfarge", red: "Rød", orange: "Oransje", amber: "Rav", yellow: "Gul",
@@ -72,10 +72,14 @@ function isAdaptiveMain(id, st) {
   return id.startsWith("switch.adaptive_lighting_") && !/^switch\.adaptive_lighting_(sleep_mode|adapt_color|adapt_brightness)_/.test(id);
 }
 
+/* When a choice was last used. A scene's state is the time it was turned on;
+   a script keeps it in last_triggered. */
 function stamp(st) {
-  const t = Date.parse(st?.state);
+  const raw = st?.entity_id?.startsWith("script.") ? st.attributes?.last_triggered : st?.state;
+  const t = Date.parse(raw);
   return Number.isNaN(t) ? -Infinity : t;
 }
+const isChoice = (id) => /^(scene|script)\.[a-z0-9_]+$/.test(id);
 
 function canonical(v) {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
@@ -99,7 +103,7 @@ function normalize(raw) {
     const item = typeof s === "string" ? { entity: s } : s;
     if (!item || typeof item.entity !== "string") continue;
     const entity = item.entity.trim();
-    if (!/^scene\.[a-z0-9_]+$/.test(entity) || seen.has(entity)) continue;
+    if (!isChoice(entity) || seen.has(entity)) continue;
     seen.add(entity);
     const o = { entity };
     if (item.name) o.name = String(item.name);
@@ -264,7 +268,7 @@ class SceneSelectorCard extends HTMLElement {
       const st = hs[s.entity];
       return {
         key: s.entity, name: s.name || st?.attributes?.friendly_name || s.entity,
-        icon: s.icon || st?.attributes?.icon || "mdi:palette", color: colorVar(s.color),
+        icon: s.icon || st?.attributes?.icon || (s.entity.startsWith("script.") ? "mdi:script-text-outline" : "mdi:palette"), color: colorVar(s.color),
         available: !!st && st.state !== "unavailable",
       };
     });
@@ -449,7 +453,8 @@ class SceneSelectorCard extends HTMLElement {
           await this._hass.callService("adaptive_lighting", "set_manual_control", { entity_id: id, manual_control: false });
         }
       } else {
-        await this._hass.callService("scene", "turn_on", { entity_id: opt.key });
+        /* scene.turn_on or script.turn_on; a script runs in the background */
+        await this._hass.callService(opt.key.split(".")[0], "turn_on", { entity_id: opt.key });
       }
     } catch (err) {
       this._chosen = before;
@@ -771,7 +776,7 @@ class SceneSelectorCardEditor extends HTMLElement {
     let ids;
     if (p.kind === "scene") {
       const used = new Set(this._config.scenes.map((s) => s.entity));
-      ids = Object.keys(hs).filter((id) => id.startsWith("scene.") && !used.has(id));
+      ids = Object.keys(hs).filter((id) => isChoice(id) && !used.has(id));
     } else {
       const used = new Set(this._config.adaptive.switches);
       ids = Object.keys(hs).filter((id) => isAdaptiveMain(id, hs[id]) && !used.has(id));
@@ -886,7 +891,7 @@ if (!window.customCards.some((c) => c.type === "scene-selector-card")) {
   window.customCards.push({
     type: "scene-selector-card",
     name: "Scene Selector",
-    description: "Pick a lighting scene from a button row or a dropdown menu.",
+    description: "Pick a lighting scene or run a script from a button row or a dropdown menu.",
     preview: true,
     documentationURL: "https://github.com/sonkarlsen/Scene-Selector",
   });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Scripts can be added next to scenes, in the editor and in YAML (`script.*` under `scenes`). A tap runs the script, and the card marks the scene or script that was used last.
+
 ## 1.1.2
 
 - Fixed: the visual editor did not open for a card without an `adaptive` section ("Cannot read properties of undefined (reading 'enabled')").
