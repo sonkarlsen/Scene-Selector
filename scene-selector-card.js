@@ -4,7 +4,7 @@
  * Optional extra choice that hands the lights back to Adaptive Lighting.
  * MIT licence.
  */
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 const ADAPTIVE = "__adaptive__";
 
 const TEXT = {
@@ -128,6 +128,7 @@ function toConfig(raw) {
   if (n.adaptive.enabled || n.adaptive.switches.length) out.adaptive = n.adaptive; else delete out.adaptive;
   return out;
 }
+const withAdaptive = (cfg) => ({ ...cfg, adaptive: normalize(cfg).adaptive });
 
 const CHEVRON = '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const CHECK = '<svg class="chk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -571,16 +572,19 @@ class SceneSelectorCardEditor extends HTMLElement {
   setConfig(config) {
     const next = toConfig(config);
     const same = this._config && canonical(next) === this._emitted;
-    this._config = next;
+    this._config = withAdaptive(next);
     if (!same) this._render();
   }
 
   get _t() { return TEXT[pickLang(this._hass)]; }
 
+  /* The saved config leaves out an unused adaptive block; the editor always
+     works on a full one, so a card without adaptive: opens fine. */
   _emit() {
-    this._config = toConfig(this._config);
-    this._emitted = canonical(this._config);
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
+    const out = toConfig(this._config);
+    this._emitted = canonical(out);
+    this._config = withAdaptive(out);
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: out }, bubbles: true, composed: true }));
   }
 
   _update(fn, rerender = true) {
