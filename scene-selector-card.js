@@ -4,7 +4,7 @@
  * Optional extra choice that hands the lights back to Adaptive Lighting.
  * MIT licence.
  */
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const ADAPTIVE = "__adaptive__";
 
 const TEXT = {
@@ -133,7 +133,7 @@ const CHEVRON = '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fi
 const CHECK = '<svg class="chk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
 const CARD_CSS = `
-:host{display:block;height:100%}
+:host{display:block;height:100%;--ss-menu-base:var(--card-background-color,var(--primary-background-color,#fff))}
 ha-card{height:100%;box-sizing:border-box;overflow:visible}
 button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
@@ -158,7 +158,7 @@ button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
 .trg .nm{flex:1;font-size:14px;line-height:18px;font-weight:500;text-align:left}
 .chev{flex-shrink:0;color:var(--secondary-text-color);transition:transform .2s ease}
 .trg[aria-expanded="true"] .chev{transform:rotate(180deg)}
-.menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:220px;max-height:min(360px,60vh);overflow:auto;padding:6px;border-radius:12px;border:1px solid var(--divider-color,rgba(0,0,0,.12));background:linear-gradient(var(--card-background-color,#fff),var(--card-background-color,#fff)),var(--primary-background-color,#fff);color:var(--primary-text-color);box-shadow:0 10px 30px rgba(0,0,0,.18);z-index:9;animation:ss-in .18s cubic-bezier(.2,.8,.2,1)}
+.menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:220px;max-height:min(360px,60vh);overflow:auto;padding:6px;border-radius:12px;border:1px solid var(--divider-color,rgba(0,0,0,.12));background-color:var(--ss-menu-base);background-image:linear-gradient(var(--ha-card-background,transparent),var(--ha-card-background,transparent));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:var(--primary-text-color,inherit);color-scheme:inherit;box-shadow:0 10px 30px rgba(0,0,0,.18);z-index:9;animation:ss-in .18s cubic-bezier(.2,.8,.2,1)}
 .menu.up{animation-name:ss-up}
 @keyframes ss-in{from{opacity:0;transform:translateY(-6px)}}
 @keyframes ss-up{from{opacity:0;transform:translateY(6px)}}

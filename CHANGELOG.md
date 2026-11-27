@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- The dropdown menu now has the same background as the card in every theme, also themes with see-through (glass) cards. Text and dividers follow the theme too.
+
 ## 1.1.0
 
 - The dropdown menu always has a title: "Select scene" in English and "Velg stemning" in Norwegian. It's filled in in the editor and can be changed.
