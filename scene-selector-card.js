@@ -4,7 +4,7 @@
  * Optional extra choice that hands the lights back to Adaptive Lighting.
  * MIT licence.
  */
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const ADAPTIVE = "__adaptive__";
 
 const TEXT = {
@@ -368,15 +368,36 @@ class SceneSelectorCard extends HTMLElement {
     menu.style.top = `${top}px`;
     /* A transformed or contained ancestor (Home Assistant's grid sections use
        container queries) becomes the containing block for position: fixed when
-       the top layer isn't used. Measure where the menu really landed and move
-       it by the difference, so it always sits right under the button. */
-    const got = menu.getBoundingClientRect();
-    const dx = left - got.left;
-    const dy = top - got.top;
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-      menu.style.left = `${left + dx}px`;
-      menu.style.top = `${top + dy}px`;
+       the top layer isn't used, and WebKit doesn't always report the final
+       spot of a just-opened popover. Measure where the menu really landed,
+       move it by the difference and check again until it sits right under the
+       button. The entrance animation is skipped while measuring, so its slide
+       isn't mistaken for an offset. */
+    this._alignMenu(menu, left, top);
+    cancelAnimationFrame(this._alignFrame);
+    this._alignFrame = requestAnimationFrame(() => {
+      if (this._menu() === menu) this._alignMenu(menu, left, top);
+    });
+  }
+
+  _alignMenu(menu, left, top) {
+    const anims = menu.getAnimations ? menu.getAnimations() : [];
+    const times = anims.map((a) => a.currentTime);
+    for (const a of anims) a.finish();
+    let x = parseFloat(menu.style.left) || left;
+    let y = parseFloat(menu.style.top) || top;
+    for (let i = 0; i < 4; i++) {
+      const got = menu.getBoundingClientRect();
+      if (!got.width && !got.height) break; // not laid out yet
+      const dx = left - got.left;
+      const dy = top - got.top;
+      if (Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5) break;
+      x += dx;
+      y += dy;
+      menu.style.left = `${x}px`;
+      menu.style.top = `${y}px`;
     }
+    anims.forEach((a, i) => { a.currentTime = times[i]; a.play(); });
   }
 
   _setOpen(open, focusActive) {

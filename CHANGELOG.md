@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Fixed: the dropdown menu could open far away from the button (seen in the Home Assistant app on iPhone). The menu now checks where it really landed and moves until it sits right under the button. The entrance animation no longer pushes it a few pixels too low.
+
 ## 1.2.0
 
 - Scripts can be added next to scenes, in the editor and in YAML (`script.*` under `scenes`). A tap runs the script, and the card marks the scene or script that was used last.
