@@ -70,7 +70,12 @@ function colorVar(c) {
 function isAdaptiveMain(id, st) {
   if (!st || !id.startsWith("switch.")) return false;
   if (Array.isArray(st.attributes?.manual_control)) return true;
-  return id.startsWith("switch.adaptive_lighting_") && !/^switch\.adaptive_lighting_(sleep_mode|adapt_color|adapt_brightness)_/.test(id);
+  /* Without attributes (an unavailable switch) go by the name. The child
+     switches are named switch.adaptive_lighting_<name>_sleep_mode in new
+     profiles and switch.adaptive_lighting_sleep_mode_<name> in older ones. */
+  return id.startsWith("switch.adaptive_lighting_")
+    && !/^switch\.adaptive_lighting_(sleep_mode|adapt_color|adapt_brightness)_/.test(id)
+    && !/_(sleep_mode|adapt_color|adapt_brightness)$/.test(id);
 }
 
 /* When a choice was last used. A scene's state is the time it was turned on;

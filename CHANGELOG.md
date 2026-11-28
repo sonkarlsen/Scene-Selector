@@ -3,6 +3,7 @@
 ## 1.2.2
 
 - The dropdown menu lines up with the right edge of its button again, also in the Home Assistant app on iPhone. Browsers that support CSS anchor positioning (Safari 26, Chrome 125 and newer) tie the menu to the button themselves; others keep the measured placement.
+- Fixed: when an Adaptive Lighting switch was unavailable, the Adaptive choice could treat a newer profile's Sleep Mode, Adapt Color or Adapt Brightness switch (`switch.adaptive_lighting_<name>_sleep_mode`) as a main switch.
 
 ## 1.2.1
 
