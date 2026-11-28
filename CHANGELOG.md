@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- The dropdown menu lines up with the right edge of its button again, also in the Home Assistant app on iPhone. Browsers that support CSS anchor positioning (Safari 26, Chrome 125 and newer) tie the menu to the button themselves; others keep the measured placement.
+
 ## 1.2.1
 
 - Fixed: the dropdown menu could open far away from the button (seen in the Home Assistant app on iPhone). The menu now checks where it really landed and moves until it sits right under the button. The entrance animation no longer pushes it a few pixels too low.
