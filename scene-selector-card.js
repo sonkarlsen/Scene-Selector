@@ -4,7 +4,8 @@
  * Optional extra choice that hands the lights back to Adaptive Lighting.
  * MIT licence.
  */
-const VERSION = "1.2.1";
+const VERSION = "1.2.2";
+const ANCHORS = typeof CSS !== "undefined" && CSS.supports?.("anchor-name: --a") && CSS.supports?.("top: anchor(--a bottom)");
 const ADAPTIVE = "__adaptive__";
 
 const TEXT = {
@@ -139,7 +140,7 @@ const CHECK = '<svg class="chk" width="16" height="16" viewBox="0 0 24 24" fill=
 
 const CARD_CSS = `
 :host{display:block;height:100%;--ss-menu-base:var(--card-background-color,var(--primary-background-color,#fff))}
-ha-card{height:100%;box-sizing:border-box;overflow:visible}
+ha-card{height:100%;box-sizing:border-box;overflow:visible;anchor-name:--ss-card}
 button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
 .row{display:grid;gap:4px;padding:4px;height:100%;box-sizing:border-box;align-items:stretch}
@@ -165,6 +166,9 @@ button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
 .trg[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:220px;max-height:min(360px,60vh);overflow:auto;padding:6px;border-radius:12px;border:1px solid var(--divider-color,rgba(0,0,0,.12));background-color:var(--ss-menu-base);background-image:linear-gradient(var(--ha-card-background,transparent),var(--ha-card-background,transparent));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:var(--primary-text-color,inherit);color-scheme:inherit;box-shadow:0 10px 30px rgba(0,0,0,.18);z-index:9;animation:ss-in .18s cubic-bezier(.2,.8,.2,1)}
 .menu.up{animation-name:ss-up}
+.trg{anchor-name:--ss-trg}
+.menu.anch{left:auto;right:anchor(--ss-trg right);top:calc(anchor(--ss-card bottom) + 4px);bottom:auto}
+.menu.anch.up{top:auto;bottom:calc(anchor(--ss-card top) + 4px)}
 @keyframes ss-in{from{opacity:0;transform:translateY(-6px)}}
 @keyframes ss-up{from{opacity:0;transform:translateY(6px)}}
 .mo{width:100%;min-height:44px;padding:0 10px;border:0;border-radius:8px;background:transparent;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left}
@@ -364,6 +368,17 @@ class SceneSelectorCard extends HTMLElement {
     if (h > (up ? above : below)) menu.style.maxHeight = `${Math.max(120, up ? above : below)}px`;
     const top = up ? Math.max(8, card.top - menu.offsetHeight - 4) : card.bottom + 4;
     menu.classList.toggle("up", up);
+    /* Where the browser can tie the menu to the button itself (CSS anchor
+       positioning: Safari 26, Chrome 125), let it: the menu then follows the
+       button's right edge whatever the containing block or coordinate quirks.
+       Other browsers get coordinates that are measured and corrected below. */
+    if (ANCHORS && menu.matches(":popover-open")) {
+      menu.classList.add("anch");
+      menu.style.left = "";
+      menu.style.top = "";
+      return;
+    }
+    menu.classList.remove("anch");
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
     /* A transformed or contained ancestor (Home Assistant's grid sections use
